@@ -171,6 +171,11 @@ installed). Set `BRAVE_API_KEY` or `TAVILY_API_KEY` and the keyed provider
 replaces DuckDuckGo automatically. Add any other stdio or HTTP server the same
 way — Firecrawl, Exa, a database, your own.
 
+Running locally, `RENDR_SHELL=1` adds a `shell` server
+(`scripts/shell-mcp.mts`): one `run` tool that executes commands on your
+machine as you, with no sandbox. It is for your own machine only; the Docker
+image doesn't ship `scripts/`, so it can't load there.
+
 ## Running
 
 Requires Node 22+, pnpm, and (for the default research servers) `uv`.

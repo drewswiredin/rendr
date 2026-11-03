@@ -1,5 +1,5 @@
 {
-  "$comment": "MCP servers whose tools the agent can use (research, data, anything). `requires`: env vars that must be set for the server to load; `unless`: skip the server when any of these env vars is set (so a keyed provider replaces the keyless default). `${VAR}` in env/args/url is substituted from the environment.",
+  "$comment": "MCP servers whose tools the agent can use (research, data, anything). `requires`: env vars that must be set for the server to load; `unless`: skip the server when any of these env vars is set (so a keyed provider replaces the keyless default). `${VAR}` in env/args/url is substituted from the environment; `${RENDR_DIR}` is the app directory.",
   "servers": {
     "web": {
       "description": "DuckDuckGo web search and page fetching (no key)",
@@ -25,6 +25,16 @@
       "args": ["-y", "tavily-mcp"],
       "env": { "TAVILY_API_KEY": "${TAVILY_API_KEY}" },
       "requires": ["TAVILY_API_KEY"]
+    },
+    "whiteboard": {
+      "description": "The owner's shared Excalidraw whiteboard: view their sketches and markup, draw diagrams for them to mark up",
+      "url": "http://whiteboard.hsd-inc.net:7700/mcp"
+    },
+    "shell": {
+      "description": "Run shell commands on the owner's machine (local development only: full access, no sandbox)",
+      "command": "node",
+      "args": ["${RENDR_DIR}/scripts/shell-mcp.mts"],
+      "requires": ["RENDR_SHELL"]
     }
   }
 }

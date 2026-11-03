@@ -37,10 +37,12 @@ export type McpServerConfig =
 const CONFIG_PATH =
   process.env.RENDR_MCP_CONFIG ?? path.join(process.cwd(), "rendr.mcp.json");
 
+// `${RENDR_DIR}` is the app's own directory: stdio servers are spawned from
+// whatever cwd the backend uses (the Agent SDK's, Codex's), so a script that
+// ships with rendr needs an absolute path.
 function substitute(value: string): string {
-  return value.replace(
-    /\$\{([A-Z0-9_]+)\}/g,
-    (_, name) => process.env[name] ?? "",
+  return value.replace(/\$\{([A-Z0-9_]+)\}/g, (_, name) =>
+    name === "RENDR_DIR" ? process.cwd() : (process.env[name] ?? ""),
   );
 }
 

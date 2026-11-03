@@ -12,6 +12,9 @@ import { cn } from "@/lib/utils";
 function label(part: ToolUIPart): { kind: string; detail: string } {
   const name = part.type.slice("tool-".length);
   const input = (part.input ?? {}) as Record<string, unknown>;
+  if (typeof input.command === "string") {
+    return { kind: "command", detail: input.command };
+  }
   const detail =
     typeof input.query === "string"
       ? input.query
@@ -31,7 +34,8 @@ export function ResearchTrail({ parts }: { parts: ToolUIPart[] }) {
   const items = parts.map(label);
   const searches = items.filter((i) => i.kind === "search").length;
   const pages = items.filter((i) => i.kind === "page").length;
-  const other = items.length - searches - pages;
+  const commands = items.filter((i) => i.kind === "command").length;
+  const other = items.length - searches - pages - commands;
   const running = parts.some(
     (p) => p.state === "input-streaming" || p.state === "input-available",
   );
@@ -40,6 +44,7 @@ export function ResearchTrail({ parts }: { parts: ToolUIPart[] }) {
   const summary = [
     searches > 0 && `${searches} search${searches === 1 ? "" : "es"}`,
     pages > 0 && `${pages} page${pages === 1 ? "" : "s"}`,
+    commands > 0 && `${commands} command${commands === 1 ? "" : "s"}`,
     other > 0 && `${other} lookup${other === 1 ? "" : "s"}`,
   ]
     .filter(Boolean)
@@ -58,7 +63,14 @@ export function ResearchTrail({ parts }: { parts: ToolUIPart[] }) {
           <GlobeIcon className="size-3.5" />
         )}
         <span>
-          {running ? "Looking up" : "Looked up"} {summary || "sources"}
+          {commands === items.length
+            ? running
+              ? "Running"
+              : "Ran"
+            : running
+              ? "Looking up"
+              : "Looked up"}{" "}
+          {summary || "sources"}
           {failed > 0 ? ` · ${failed} failed` : ""}
         </span>
         <ChevronRightIcon

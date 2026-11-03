@@ -152,8 +152,11 @@ export async function getMcpTools(): Promise<{
     }
     Object.assign(tools, connected.tools);
     const names = Object.keys(connected.tools).join(", ");
+    // The server's own usage notes (e.g. the whiteboard's element format);
+    // the Claude Agent SDK path gets these from the SDK itself.
+    const instructions = connected.client.getInstructions();
     servers.push(
-      `- ${connected.config.name}${connected.config.description ? ` — ${connected.config.description}` : ""}: ${names}`,
+      `- ${connected.config.name}${connected.config.description ? ` — ${connected.config.description}` : ""}: ${names}${instructions ? `\n  ${instructions.replace(/\n/g, "\n  ")}` : ""}`,
     );
   }
   return { tools, servers };

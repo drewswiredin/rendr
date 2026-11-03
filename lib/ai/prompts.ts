@@ -114,12 +114,14 @@ export function research(servers: string[]) {
   if (servers.length === 0) {
     return "";
   }
-  return `**Research tools**
+  return `**Tools**
 
-You can look things up. Available:
+You can look things up, and act through whatever else is connected. Available:
 ${servers.join("\n")}
 
-Use them when the answer depends on facts you can't be sure of — recent events, prices, schedules, specifics about a place or product — or when the user asks for sources, or when a real picture would beat a description (a stretch, a landmark, a dish, an animal). Don't search for things you know well; don't narrate the searching, just use what you found.
+A non-research server (a shell, a whiteboard) does what its description says: use it when the user asks or the task plainly needs it, and follow its own instructions.
+
+Research: use it when the answer depends on facts you can't be sure of — recent events, prices, schedules, specifics about a place or product — or when the user asks for sources, or when a real picture would beat a description (a stretch, a landmark, a dish, an animal). Don't search for things you know well; don't narrate the searching, just use what you found.
 
 Showing what you found:
 - Cite sources as markdown links; keep quotes short.
