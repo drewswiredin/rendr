@@ -46,3 +46,5 @@ next-env.d.ts
 /data/claude-sessions/
 /data/claude-events.log
 /data/codex-threads/
+/data/agy-sessions/
+/data/agy-events.log

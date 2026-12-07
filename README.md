@@ -42,10 +42,11 @@ Other things worth showing:
   into an `Images` piece with captions and source links.
 - **Replies survive navigation.** Generation runs to completion server-side;
   leaving and returning to a chat reconnects to the live stream.
-- **Three model backends behind one picker.** Claude on a Claude subscription
+- **Four model backends behind one picker.** Claude on a Claude subscription
   (through the Claude Agent SDK), GPT on a ChatGPT subscription (through the
-  Codex CLI) — neither needs an API key — or anything on OpenRouter. The same
-  prompt, tools and renderers on all three.
+  Codex CLI), Gemini 4 Neon on a Google AI subscription (through the
+  Antigravity CLI `agy`) — none of those need an API key — or anything on
+  OpenRouter. The same prompt, tools and renderers on all four.
 - **Reasoning effort in the composer.** Every model here takes a thinking
   level; the picker offers the rungs that model supports, and "Auto" leaves
   the backend's own default. Model and effort are remembered per chat, so
@@ -92,6 +93,7 @@ browser ──► /api/chat ──► backend ──► UI message chunk stream 
                           │                                        (lifts ```spec JSON into data parts)
                           ├─ Claude Agent SDK  (Claude models, subscription-billed)
                           ├─ Codex CLI         (GPT models, subscription-billed)
+                          ├─ Antigravity CLI   (Gemini 4 Neon, Google subscription-billed)
                           └─ AI SDK ToolLoopAgent + OpenRouter  (everything else)
 ```
 
@@ -100,13 +102,14 @@ browser ──► /api/chat ──► backend ──► UI message chunk stream 
   Claude Agent SDK backend (`lib/ai/claude/stream.ts`) translates the SDK's
   Messages-API events into them, exposes rendr's tools to the SDK as an
   in-process MCP server, and passes research servers straight through. The
-  Codex backend (`lib/ai/codex/stream.ts`) does the same for the CLI's JSONL
-  thread events; since Codex only reaches MCP servers over a command or a URL,
-  the tools are served back to it for the length of one turn from
-  `/api/mcp/rendr/[token]` (`lib/ai/codex/tool-bridge.ts`), which executes them
-  in this process — so the UI still gets the full artifact snapshot. Codex
-  gates MCP calls behind approval and nobody is at a terminal to give it, so
-  rendr's servers are pre-approved in the thread's config.
+  Codex (`lib/ai/codex/stream.ts`) and Antigravity (`lib/ai/agy/stream.ts`)
+  backends do the same for their CLIs' JSONL event streams; since neither CLI
+  takes in-process JS tools, presentation tools are served back to them for the
+  length of one turn from `/api/mcp/rendr/[token]` (`lib/ai/tool-bridge.ts`),
+  which executes them in this process — so the UI still gets the full artifact
+  snapshot. Both CLIs gate MCP calls behind approval and nobody is at a
+  terminal to give it, so rendr's servers are pre-approved in per-turn session
+  config.
 - **Inline UI is a transform, not a tool.** The model writes a ```` ```spec ````
   fence of JSONL patches inside its prose; `pipeJsonRender` lifts it out of the
   text stream into `data-spec` parts that the client assembles into a spec and
@@ -125,10 +128,10 @@ browser ──► /api/chat ──► backend ──► UI message chunk stream 
 
 ## Models
 
-Three backends behind one model picker (`lib/ai/models.ts`):
+Four backends behind one model picker (`lib/ai/models.ts`):
 
-- **Claude, on your subscription** — `claude-opus-5` (default),
-  `claude-fable-5-1`, `claude-sonnet-5` run through the
+- **Claude, on your subscription** — `claude-opus-5-5` (default),
+  `claude-opus-5`, `claude-fable-5-1`, `claude-sonnet-5` run through the
   [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview) under
   the Claude Code login on the machine (`claude` → `/login`; Pro/Max plans
   cover SDK usage). No API key; usage draws from the plan's limits.
@@ -139,6 +142,12 @@ Three backends behind one model picker (`lib/ai/models.ts`):
   cover it). No API key; usage draws from the plan's limits.
   `pnpm exec codex debug models` lists what the login can run — that catalog is
   where these ids come from.
+- **Gemini, on your Google subscription** — `gemini-4-neon` runs through the
+  [Antigravity CLI](https://antigravity.google/docs/cli/headless) (`agy`) under
+  your Google AI Pro/Ultra login (`curl -fsSL https://antigravity.google/cli/install.sh | bash`,
+  then `agy` to sign in — or silent keyring sign-in if already logged into
+  Antigravity on the machine). No API key; usage draws from the plan's limits.
+  `agy models` lists what the login can run.
 - **OpenRouter** — Claude via API billing, DeepSeek, Gemini, Kimi, GPT, Grok — through
   the AI SDK `ToolLoopAgent`. Needs `OPENROUTER_API_KEY`. Model ids must exist
   on `https://openrouter.ai/api/v1/models`.
@@ -187,18 +196,19 @@ pnpm db:migrate
 pnpm dev                     # http://localhost:3000
 ```
 
-The subscription backends each need one login on the same machine, and neither
-needs an API key:
+The subscription backends each need one login on the same machine, and none
+of them need an API key:
 
 ```sh
 claude                       # then /login — for the Claude models
 pnpm exec codex login        # ChatGPT sign-in — for the GPT models
+agy                          # Google AI Pro/Ultra sign-in — for Gemini 4 Neon
 ```
 
 No accounts in the app itself: a guest cookie scopes chats per browser;
 attachments live under `data/uploads`, the SQLite database under `data/`, and
-each backend's resumable sessions under `data/claude-sessions` and
-`data/codex-threads`.
+each backend's resumable sessions under `data/claude-sessions`,
+`data/codex-threads`, and `data/agy-sessions`.
 
 Pieces need a second origin for their sandbox. In development the app is at
 `localhost:3000` and the sandbox at `127.0.0.1:3000` automatically; in
@@ -258,6 +268,10 @@ services:
   --device-auth`, then enter the code it prints at the URL it shows. The login
   lands in the data volume and refreshes itself. Don't copy your laptop's
   `~/.codex/auth.json`, for the same reason.
+- *Google*: `docker exec -it -e SSH_CONNECTION=1 <container> agy`, open the
+  OAuth URL it prints, sign in with your Google AI Pro/Ultra account, and paste
+  the authorization code back into the terminal (`/exit` once signed in). The
+  session persists under `HOME` on the data volume.
 
 **5. Keep it private.** rendr has no accounts (a cookie keeps each browser's
 chats separate), and anyone who can reach it spends your plans. Put both
@@ -289,8 +303,10 @@ app/api/chat/route.ts        request handler: picks the backend, persists messag
 app/api/chat/[id]/stream/    resume (GET) and stop (DELETE) a reply in flight
 lib/ai/agent.ts              ToolLoopAgent factory for the OpenRouter backend
 lib/ai/claude/               Claude Agent SDK backend: stream bridge + title generation
-lib/ai/codex/                Codex CLI backend: stream bridge, tool bridge, title generation
-app/api/mcp/rendr/[token]/   the presentation tools, served to the Codex CLI over MCP
+lib/ai/codex/                Codex CLI backend: stream bridge + title generation
+lib/ai/agy/                  Antigravity CLI backend: stream bridge + title generation
+lib/ai/tool-bridge.ts        in-process HTTP MCP bridge shared by Codex and Antigravity
+app/api/mcp/rendr/[token]/   the presentation tools, served to CLI backends over MCP
 lib/ai/live-streams.ts       in-memory registry of in-flight replies
 lib/ai/prompts.ts            identity + form-selection rubric, assembled per channel
 lib/ai/models.ts             model list and backends

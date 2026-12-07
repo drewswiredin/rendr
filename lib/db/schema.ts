@@ -16,6 +16,9 @@ export const chat = sqliteTable("chat", {
   // Codex thread backing this chat (ChatGPT-subscription backend), for the
   // same reason.
   codexThreadId: text("codex_thread_id"),
+  // Antigravity CLI conversation backing this chat (Google-subscription
+  // backend), for the same reason.
+  agyConversationId: text("agy_conversation_id"),
   // The model and reasoning effort this chat last ran with, so reopening it
   // picks up where it left off instead of inheriting whatever the last chat
   // used.

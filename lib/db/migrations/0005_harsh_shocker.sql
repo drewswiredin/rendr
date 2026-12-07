@@ -1,0 +1,1 @@
+ALTER TABLE `chat` ADD `agy_conversation_id` text;

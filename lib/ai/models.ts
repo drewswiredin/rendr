@@ -1,8 +1,10 @@
-// Three backends: `claude` runs the Claude Agent SDK on the owner's Claude
-// subscription login and `codex` runs the Codex CLI on the owner's ChatGPT
-// login (no API key either way; usage draws from the plan's limits);
-// `openrouter` is pay-per-token via OpenRouter and covers every other lab.
-export type ModelBackend = "claude" | "codex" | "openrouter";
+// Four backends: `claude` runs the Claude Agent SDK on the owner's Claude
+// subscription login, `codex` runs the Codex CLI on the owner's ChatGPT
+// login, and `agy` runs the Antigravity CLI on the owner's Google AI
+// subscription (no API key for any of the three; usage draws from the plan's
+// limits). `openrouter` is pay-per-token via OpenRouter and covers every other
+// lab.
+export type ModelBackend = "claude" | "codex" | "agy" | "openrouter";
 
 // Reasoning effort, one ladder across the three backends. Every model here
 // takes it (Claude through the Agent SDK's `effort`, Codex through
@@ -25,8 +27,9 @@ export const effortLabels: Record<EffortChoice, string> = {
 // OpenRouter's API tops out at xhigh; the subscription CLIs also take max.
 const CLI_EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 const OPENROUTER_EFFORTS = ["low", "medium", "high", "xhigh"] as const;
-// Gemini's thinking levels stop at high (OpenRouter's `reasoning.supported_efforts`).
+// Gemini's thinking levels stop at high on Argon; Neon adds xhigh.
 const GEMINI_EFFORTS = ["low", "medium", "high"] as const;
+const AGY_NEON_EFFORTS = ["low", "medium", "high", "xhigh"] as const;
 
 export type ChatModel = {
   id: string;
@@ -56,10 +59,11 @@ export type ChatModel = {
 
 export const DEFAULT_CHAT_MODEL = "claude-opus-5-5";
 
-// Title generation: the subscription path uses Haiku through the Agent SDK;
-// OpenRouter uses this id.
+// Title generation: Claude uses Haiku through the Agent SDK, Antigravity uses
+// Hydrogen through `agy`, OpenRouter uses this id.
 export const TITLE_MODEL = "anthropic/claude-haiku-4.5";
 export const CLAUDE_TITLE_MODEL = "claude-haiku-4-5";
+export const AGY_TITLE_MODEL = "gemini-4-hydrogen-low";
 
 // Claude ids are Agent SDK / Claude Code model names; the rest are verified
 // against https://openrouter.ai/api/v1/models
@@ -186,6 +190,16 @@ export const chatModels: ChatModel[] = [
     efforts: OPENROUTER_EFFORTS,
   },
   {
+    id: "agy-gemini-4-neon",
+    name: "Gemini 4 Neon",
+    provider: "google",
+    description: "Google's frontier reasoning model",
+    backend: "agy",
+    backendModel: "gemini-4-neon",
+    pricingId: "google/gemini-4-neon",
+    efforts: AGY_NEON_EFFORTS,
+  },
+  {
     id: "google/gemini-4-argon",
     name: "Gemini 4 Argon",
     provider: "google",
@@ -232,6 +246,7 @@ export const chatModels: ChatModel[] = [
 export const backendLabels: Record<ModelBackend, string> = {
   claude: "your Claude plan",
   codex: "your ChatGPT plan",
+  agy: "your Google plan",
   openrouter: "OpenRouter",
 };
 

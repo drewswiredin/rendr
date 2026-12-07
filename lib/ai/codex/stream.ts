@@ -10,14 +10,9 @@ import {
 } from "@openai/codex-sdk";
 import type { ToolSet, UIMessage, UIMessageChunk } from "ai";
 import type { Effort } from "@/lib/ai/models";
+import { bridgeUrl, openToolBridge, SERVER_NAME } from "@/lib/ai/tool-bridge";
 import type { TurnTokens } from "@/lib/ai/usage";
 import { loadMcpConfig } from "@/lib/mcp/config";
-import {
-  bridgeUrl,
-  openToolBridge,
-  SERVER_NAME,
-  stableKey,
-} from "./tool-bridge";
 
 // The ChatGPT-subscription backend: rendr's agent loop run by the Codex CLI
 // (the `codex` binary that ships with @openai/codex-sdk) under the owner's
@@ -475,11 +470,14 @@ async function run(
     // The presentation tools ran in this process, so the UI gets the rich
     // output they stashed; a research server's result is passed through in
     // the shape lib/mcp/registry produces.
-    const key = stableKey(item.tool, input);
-    const stashed = bridge.stash.get(key);
-    const output = stashed?.length
-      ? stashed.shift()
-      : { content: item.result?.content ?? [], isError: false };
+    const stashed =
+      item.server === SERVER_NAME
+        ? bridge.takeStashed(item.tool, input)
+        : undefined;
+    const output =
+      stashed !== undefined
+        ? stashed
+        : { content: item.result?.content ?? [], isError: false };
     emit({ type: "tool-output-available", toolCallId: item.id, output });
   }
 }

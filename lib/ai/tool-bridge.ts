@@ -3,31 +3,38 @@ import "server-only";
 import type { Tool, ToolSet } from "ai";
 import * as z from "zod";
 
-// The Codex backend can't take in-process tools the way the Claude Agent SDK
-// can (lib/ai/claude/stream's `createSdkMcpServer`): the `codex` CLI only
-// reaches MCP servers it can spawn or fetch over HTTP. So a turn opens a
-// bridge — a one-time token naming the tools for that turn — and Codex is
+// The CLI backends (Codex and Antigravity) can't take in-process tools the way
+// the Claude Agent SDK can (lib/ai/claude/stream's `createSdkMcpServer`): they
+// only reach MCP servers they can spawn or fetch over HTTP. So a turn opens a
+// bridge — a one-time token naming the tools for that turn — and the CLI is
 // pointed at /api/mcp/rendr/<token>, which calls straight back into the same
 // process. One process, one map, same as lib/ai/live-streams.
 //
 // Executing in-process is what keeps the rich tool output: the artifact
-// snapshot the UI needs is stashed here by call, and lib/ai/codex/stream
-// pairs it with the mcp_tool_call item instead of re-reading the database.
+// snapshot the UI needs is stashed here by call, and the stream bridge pairs
+// it with the MCP tool call event instead of re-reading the database.
+
+type StashedCall = {
+  key: string;
+  name: string;
+  args: Record<string, unknown>;
+  output: unknown;
+};
 
 type Bridge = {
   tools: ToolSet;
   // Rich outputs by call, in call order (the model only sees toModelOutput).
-  stash: Map<string, unknown[]>;
+  stash: StashedCall[];
   expires: number;
 };
 
 const TTL_MS = 30 * 60 * 1000;
 
 const g = globalThis as typeof globalThis & {
-  __rendrCodexBridges?: Map<string, Bridge>;
+  __rendrToolBridges?: Map<string, Bridge>;
 };
-const bridges: Map<string, Bridge> = g.__rendrCodexBridges ?? new Map();
-g.__rendrCodexBridges = bridges;
+const bridges: Map<string, Bridge> = g.__rendrToolBridges ?? new Map();
+g.__rendrToolBridges = bridges;
 
 export const SERVER_NAME = "rendr";
 
@@ -47,16 +54,66 @@ export function stableKey(name: string, input: unknown): string {
   return `${name}:${JSON.stringify(sort(input))}`;
 }
 
+// Matches a stashed call when the CLI truncated long string parameters in its
+// event output (e.g. `agy --output-format stream-json` caps strings at 512
+// chars + "…").
+function matchesTruncated(
+  fullArgs: Record<string, unknown>,
+  reportedInput: unknown,
+): boolean {
+  if (!reportedInput || typeof reportedInput !== "object") {
+    return false;
+  }
+  const reported = reportedInput as Record<string, unknown>;
+  for (const [k, v] of Object.entries(reported)) {
+    const actual = fullArgs[k];
+    if (typeof v === "string" && typeof actual === "string") {
+      if (v === actual) {
+        continue;
+      }
+      if (v.endsWith("…") && actual.startsWith(v.slice(0, -1))) {
+        continue;
+      }
+      return false;
+    }
+    if (stableKey("", actual) !== stableKey("", v)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export function openToolBridge(tools: ToolSet): {
   token: string;
-  stash: Map<string, unknown[]>;
+  takeStashed: (name: string, input: unknown) => unknown | undefined;
   close: () => void;
 } {
   sweep();
   const token = crypto.randomUUID().replace(/-/g, "");
-  const stash = new Map<string, unknown[]>();
+  const stash: StashedCall[] = [];
   bridges.set(token, { tools, stash, expires: Date.now() + TTL_MS });
-  return { token, stash, close: () => bridges.delete(token) };
+
+  const takeStashed = (name: string, input: unknown): unknown | undefined => {
+    const key = stableKey(name, input);
+    // 1. Exact canonical match.
+    let idx = stash.findIndex((e) => e.key === key);
+    // 2. Prefix match when a CLI truncated long parameter strings (e.g. HTML).
+    if (idx === -1) {
+      idx = stash.findIndex(
+        (e) => e.name === name && matchesTruncated(e.args, input),
+      );
+    }
+    // 3. FIFO fallback for the same tool name.
+    if (idx === -1) {
+      idx = stash.findIndex((e) => e.name === name);
+    }
+    if (idx === -1) {
+      return undefined;
+    }
+    return stash.splice(idx, 1)[0].output;
+  };
+
+  return { token, takeStashed, close: () => bridges.delete(token) };
 }
 
 function sweep() {
@@ -68,8 +125,8 @@ function sweep() {
   }
 }
 
-// The MCP server URL a Codex thread is configured with. The CLI runs beside
-// the app, so it reaches it on the loopback address.
+// The MCP server URL a CLI turn is configured with. The CLI runs beside the
+// app, so it reaches it on the loopback address.
 export function bridgeUrl(token: string): string {
   const base =
     process.env.RENDR_SELF_URL ??
@@ -174,7 +231,7 @@ async function callTool(bridge: Bridge, request: JsonRpcRequest) {
       context: undefined,
     });
     const key = stableKey(name, args);
-    bridge.stash.set(key, [...(bridge.stash.get(key) ?? []), output]);
+    bridge.stash.push({ key, name, args, output });
     const modelOutput = (
       t.toModelOutput
         ? await t.toModelOutput({ output, input: args, toolCallId })

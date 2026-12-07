@@ -12,6 +12,11 @@ import {
 import { after } from "next/server";
 import { z } from "zod";
 import { createAgent, type RendrUIMessage } from "@/lib/ai/agent";
+import {
+  researchServerLines as agyResearchServerLines,
+  streamAgy,
+} from "@/lib/ai/agy/stream";
+import { generateAgyTitle } from "@/lib/ai/agy/title";
 import { liftArtifactTags } from "@/lib/ai/artifact-tags";
 import { researchServerLines, streamClaude } from "@/lib/ai/claude/stream";
 import { generateClaudeTitle } from "@/lib/ai/claude/title";
@@ -36,6 +41,7 @@ import {
   getChat,
   saveMessages,
   saveUsage,
+  setChatAgyConversation,
   setChatClaudeSession,
   setChatCodexThread,
   setChatModel,
@@ -79,13 +85,15 @@ async function generateTitle(
         ? await generateClaudeTitle(first)
         : model.backend === "codex"
           ? await generateCodexTitle(first)
-          : (
-              await generateText({
-                model: getTitleModel(),
-                system: titlePrompt,
-                prompt: `First message:\n"""\n${first}\n"""\n\nTitle:`,
-              })
-            ).text;
+          : model.backend === "agy"
+            ? await generateAgyTitle(first)
+            : (
+                await generateText({
+                  model: getTitleModel(),
+                  system: titlePrompt,
+                  prompt: `First message:\n"""\n${first}\n"""\n\nTitle:`,
+                })
+              ).text;
     const title = text
       .trim()
       .split("\n")[0]
@@ -300,6 +308,24 @@ export async function POST(request: Request) {
     ReadableStream<InferUIMessageChunk<RendrUIMessage>>
   > => {
     const uiMessages = await inlineAttachments(messages, guestId);
+    if (model.backend === "agy") {
+      return streamAgy({
+        chatId: id,
+        model: model.backendModel ?? model.id,
+        effort,
+        systemPrompt: buildSystemPrompt({
+          mcpServers: agyResearchServerLines(),
+        }),
+        messages: uiMessages,
+        tools: artifactTools({ chatId: id, guestId }),
+        conversationId: existing?.agyConversationId ?? null,
+        pieceContext,
+        onConversation: (conversationId) =>
+          setChatAgyConversation({ id, conversationId }),
+        onUsage,
+        abortSignal: abort.signal,
+      }) as ReadableStream<InferUIMessageChunk<RendrUIMessage>>;
+    }
     if (model.backend === "codex") {
       // Untyped on this path too; same text/reasoning/tool chunks.
       return streamCodex({

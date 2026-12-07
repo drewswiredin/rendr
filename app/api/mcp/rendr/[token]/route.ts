@@ -1,8 +1,8 @@
-import { handleBridgeRequest } from "@/lib/ai/codex/tool-bridge";
+import { handleBridgeRequest } from "@/lib/ai/tool-bridge";
 
-// The presentation tools, served to the `codex` CLI over MCP for the duration
-// of one turn (see lib/ai/codex/tool-bridge). Only reachable with that turn's
-// token, and only from this machine — the CLI is a child of this process.
+// The presentation tools, served to CLI backends (`codex`, `agy`) over MCP for
+// the duration of one turn (see lib/ai/tool-bridge). Only reachable with that
+// turn's token, and only from this machine — the CLI is a child of this process.
 
 export const maxDuration = 120;
 

@@ -70,6 +70,19 @@ export async function setChatCodexThread({
   await db.update(chat).set({ codexThreadId: threadId }).where(eq(chat.id, id));
 }
 
+export async function setChatAgyConversation({
+  id,
+  conversationId,
+}: {
+  id: string;
+  conversationId: string | null;
+}) {
+  await db
+    .update(chat)
+    .set({ agyConversationId: conversationId })
+    .where(eq(chat.id, id));
+}
+
 export async function setChatModel({
   id,
   modelId,

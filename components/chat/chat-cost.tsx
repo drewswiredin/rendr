@@ -110,9 +110,9 @@ export function ChatCost({
           })}
           {notional > 0 && (
             <p className="border-t pt-2 text-muted-foreground">
-              Turns on {backendLabels.claude} or {backendLabels.codex} are
-              covered by the plan. Their figure is what the same tokens would
-              have cost at list price.
+              Turns on {backendLabels.claude}, {backendLabels.codex}, or{" "}
+              {backendLabels.agy} are covered by the plan. Their figure is what
+              the same tokens would have cost at list price.
             </p>
           )}
         </div>

@@ -36,6 +36,13 @@
       "when": 1790225777824,
       "tag": "0004_gorgeous_marten_broadcloak",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796442328361,
+      "tag": "0005_harsh_shocker",
+      "breakpoints": true
     }
   ]
 }
