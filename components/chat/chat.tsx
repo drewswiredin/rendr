@@ -2,6 +2,7 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type FileUIPart, type UIMessage } from "ai";
+import { MessageSquareIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -32,6 +33,11 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import {
   EFFORT_COOKIE,
   type EffortChoice,
@@ -83,6 +89,16 @@ export function Chat({
   );
   const setStageOpen = useArtifacts((s) => s.setOpen);
   const resetArtifacts = useArtifacts((s) => s.reset);
+
+  // The chat can fold down to a rail so the stage takes nearly the full
+  // width. Only while the stage is open: closing it brings the chat back.
+  const [chatCollapsed, setChatCollapsed] = useState(false);
+  const chatHidden = stageOpen && chatCollapsed;
+  useEffect(() => {
+    if (!stageOpen) {
+      setChatCollapsed(false);
+    }
+  }, [stageOpen]);
 
   // Seed the stage from the server for this chat (and clear it when the chat changes).
   useEffect(() => {
@@ -223,102 +239,141 @@ export function Chat({
         <HistorySidebar currentChatId={id} />
         <SidebarInset className="flex h-dvh min-h-0 flex-row overflow-hidden">
           <ArtifactSync busy={isBusy} messages={messages} />
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            <SidebarTrigger className="absolute top-3 left-3 z-10" />
-            {messages.length === 0 ? (
-              <div className="flex min-h-0 flex-1 items-center justify-center">
-                <ConversationEmptyState
-                  description="Ask anything. The answer takes whatever shape fits it best."
-                  title="rendr"
-                />
-              </div>
-            ) : (
-              <Conversation className="min-h-0 flex-1">
-                <ConversationContent
-                  className={cn(
-                    "mx-auto w-full",
-                    stageOpen ? "max-w-3xl" : "max-w-[min(90%,72rem)]",
-                  )}
-                >
-                  {messages.map((message, index) => (
-                    <MessageParts
-                      isStreaming={
-                        status === "streaming" && index === messages.length - 1
-                      }
-                      key={message.id}
-                      message={message}
-                    />
-                  ))}
-                </ConversationContent>
-                <ConversationScrollButton />
-              </Conversation>
+          <div
+            className={cn(
+              "flex min-h-0 min-w-0 flex-1 flex-col",
+              chatHidden && "items-center gap-1 pt-3",
             )}
-
+          >
+            <SidebarTrigger
+              className={cn(!chatHidden && "absolute top-3 left-3 z-10")}
+            />
+            {chatHidden && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    aria-label="Show chat"
+                    onClick={() => setChatCollapsed(false)}
+                    size="icon-sm"
+                    variant="ghost"
+                  >
+                    <MessageSquareIcon className="size-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="right">Show chat</TooltipContent>
+              </Tooltip>
+            )}
+            {/* Hidden, not unmounted: the draft, scroll position and
+                attachments survive a collapse. */}
             <div
               className={cn(
-                "mx-auto w-full px-4 pb-4",
-                stageOpen ? "max-w-3xl" : "max-w-[min(90%,72rem)]",
+                "flex min-h-0 w-full flex-1 flex-col",
+                chatHidden && "hidden",
               )}
             >
-              <PromptInput
-                globalDrop
-                maxFileSize={20 * 1024 * 1024}
-                multiple
-                onError={(error) =>
-                  toast.error(
-                    error.code === "max_file_size"
-                      ? "Files must be under 20 MB"
-                      : error.message,
-                  )
-                }
-                onSubmit={handleSubmit}
+              {messages.length === 0 ? (
+                <div className="flex min-h-0 flex-1 items-center justify-center">
+                  <ConversationEmptyState
+                    description="Ask anything. The answer takes whatever shape fits it best."
+                    title="rendr"
+                  />
+                </div>
+              ) : (
+                <Conversation className="min-h-0 flex-1">
+                  <ConversationContent
+                    className={cn(
+                      "mx-auto w-full",
+                      stageOpen ? "max-w-3xl" : "max-w-[min(90%,72rem)]",
+                    )}
+                  >
+                    {messages.map((message, index) => (
+                      <MessageParts
+                        isStreaming={
+                          status === "streaming" &&
+                          index === messages.length - 1
+                        }
+                        key={message.id}
+                        message={message}
+                      />
+                    ))}
+                  </ConversationContent>
+                  <ConversationScrollButton />
+                </Conversation>
+              )}
+
+              <div
+                className={cn(
+                  "mx-auto w-full px-4 pb-4",
+                  stageOpen ? "max-w-3xl" : "max-w-[min(90%,72rem)]",
+                )}
               >
-                <PromptInputHeader>
-                  <ComposerAttachments />
-                </PromptInputHeader>
-                <PromptInputBody>
-                  <PromptInputTextarea
-                    onChange={(event) => setText(event.target.value)}
-                    placeholder="Ask anything…"
-                    value={text}
-                  />
-                </PromptInputBody>
-                <PromptInputFooter>
-                  <PromptInputTools>
-                    <PromptInputActionMenu>
-                      <PromptInputActionMenuTrigger />
-                      <PromptInputActionMenuContent>
-                        <PromptInputActionAddAttachments />
-                      </PromptInputActionMenuContent>
-                    </PromptInputActionMenu>
-                    <ModelPicker onChange={setModelId} value={modelId} />
-                    <EffortPicker
-                      model={model}
-                      onChange={setEffort}
-                      value={effort}
+                <PromptInput
+                  globalDrop
+                  maxFileSize={20 * 1024 * 1024}
+                  multiple
+                  onError={(error) =>
+                    toast.error(
+                      error.code === "max_file_size"
+                        ? "Files must be under 20 MB"
+                        : error.message,
+                    )
+                  }
+                  onSubmit={handleSubmit}
+                >
+                  <PromptInputHeader>
+                    <ComposerAttachments />
+                  </PromptInputHeader>
+                  <PromptInputBody>
+                    <PromptInputTextarea
+                      onChange={(event) => setText(event.target.value)}
+                      placeholder="Ask anything…"
+                      value={text}
                     />
-                    {/* Reloads when the turn ends, which is when the row
+                  </PromptInputBody>
+                  <PromptInputFooter>
+                    <PromptInputTools>
+                      <PromptInputActionMenu>
+                        <PromptInputActionMenuTrigger />
+                        <PromptInputActionMenuContent>
+                          <PromptInputActionAddAttachments />
+                        </PromptInputActionMenuContent>
+                      </PromptInputActionMenu>
+                      <ModelPicker onChange={setModelId} value={modelId} />
+                      <EffortPicker
+                        model={model}
+                        onChange={setEffort}
+                        value={effort}
+                      />
+                      {/* Reloads when the turn ends, which is when the row
                         the API just wrote becomes visible. */}
-                    <ChatCost chatId={id} refreshKey={isBusy} />
-                  </PromptInputTools>
-                  <ComposerSubmit
-                    busy={isBusy}
-                    hasText={text.trim().length > 0}
-                    status={status}
-                  />
-                </PromptInputFooter>
-              </PromptInput>
+                      <ChatCost chatId={id} refreshKey={isBusy} />
+                    </PromptInputTools>
+                    <ComposerSubmit
+                      busy={isBusy}
+                      hasText={text.trim().length > 0}
+                      status={status}
+                    />
+                  </PromptInputFooter>
+                </PromptInput>
+              </div>
             </div>
           </div>
           {/* The stage is always present: a rail when collapsed, a pane when open. */}
           <div
             className={cn(
               "h-full shrink-0 transition-[width] duration-300 ease-out",
-              stageOpen ? "w-[58%]" : "w-11",
+              stageOpen
+                ? chatHidden
+                  ? "w-[calc(100%-2.75rem)]"
+                  : "w-[58%]"
+                : "w-11",
             )}
           >
             {stageOpen ? (
-              <Stage />
+              <Stage
+                chatCollapsed={chatCollapsed}
+                onToggleChat={() => setChatCollapsed((v) => !v)}
+              />
             ) : (
               <StageRail
                 count={artifactCount}

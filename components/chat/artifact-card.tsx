@@ -69,7 +69,10 @@ export function ArtifactCard({ part }: { part: ToolUIPart }) {
       ? artifacts[input.id]
       : undefined;
   const title = snapshot?.title ?? input.title ?? "Artifact";
-  const kind = snapshot?.kind ?? input.kind;
+  // Streaming input can hold a partial kind ("ht"), and a model can send one
+  // that doesn't exist: only trust a known kind.
+  const rawKind = snapshot?.kind ?? input.kind;
+  const kind = rawKind && rawKind in kindIcons ? rawKind : undefined;
   const Icon = kind ? kindIcons[kind] : FileTextIcon;
   const id = snapshot?.id ?? input.id;
 

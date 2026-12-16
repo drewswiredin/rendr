@@ -7,6 +7,8 @@ import {
   CodeIcon,
   CopyIcon,
   EyeIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
   PanelRightCloseIcon,
   XIcon,
 } from "lucide-react";
@@ -35,7 +37,13 @@ import { ArtifactView } from "./artifact-view";
 // The stage: a pane of tabs, one per artifact, with preview/source views and
 // version history. Drafts (artifacts still streaming in) appear as tabs too.
 
-export function Stage() {
+export function Stage({
+  chatCollapsed,
+  onToggleChat,
+}: {
+  chatCollapsed: boolean;
+  onToggleChat: () => void;
+}) {
   const {
     artifacts,
     order,
@@ -57,6 +65,25 @@ export function Stage() {
   return (
     <aside className="flex h-full min-w-0 flex-col border-l bg-background">
       <header className="flex h-12 shrink-0 items-center gap-1 border-b px-2">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              aria-label={chatCollapsed ? "Show chat" : "Hide chat"}
+              onClick={onToggleChat}
+              size="icon-sm"
+              variant="ghost"
+            >
+              {chatCollapsed ? (
+                <PanelLeftOpenIcon className="size-4" />
+              ) : (
+                <PanelLeftCloseIcon className="size-4" />
+              )}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>
+            {chatCollapsed ? "Show chat" : "Hide chat"}
+          </TooltipContent>
+        </Tooltip>
         <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
           {expanded && (
             <TabButton
